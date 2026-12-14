@@ -93,7 +93,20 @@ void diagBegin() {
 void diagMarkReboot(DiagReboot cause) { rtcCause = cause; }
 void diagMarkLoopStall() { rtcCause = DIAG_RB_LOOP_WDT; rtcStallPhase = curPhase; }
 void diagSetPhase(LoopPhase p) { curPhase = (uint8_t)p; }
-void diagTick() { rtcUptimeMs = millis(); }
+static uint32_t minMaxBlock = 0xFFFFFFFF;
+void diagTick() {
+  rtcUptimeMs = millis();
+  static uint32_t lastSample = 0;
+  if (millis() - lastSample >= 1000) {   // sample the low-water mark once a second
+    lastSample = millis();
+    uint32_t b = ESP.getMaxAllocHeap();
+    if (b < minMaxBlock) minMaxBlock = b;
+  }
+}
+uint32_t diagHeapFree() { return ESP.getFreeHeap(); }
+uint32_t diagHeapMaxBlock() { return ESP.getMaxAllocHeap(); }
+uint32_t diagHeapMinFree() { return ESP.getMinFreeHeap(); }
+uint32_t diagHeapMinMaxBlock() { return minMaxBlock == 0xFFFFFFFF ? ESP.getMaxAllocHeap() : minMaxBlock; }
 String diagLastResetText() { return lastResetText; }
 uint32_t diagUptimeSeconds() { return millis() / 1000; }
 

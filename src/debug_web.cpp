@@ -130,6 +130,8 @@ async function tick(){
       card('Audio peak (since power-on)',s.amp.audio_peak_db)+
       card('Home Cinema',s.amp.home_cinema)+
       card('Uptime',fmtUp(s.uptime_s))+
+      card('Heap free / largest block',(s.heap.free/1024).toFixed(0)+' / '+(s.heap.max_block/1024).toFixed(0)+' KB')+
+      card('Heap low-water (free / block)',(s.heap.min_free/1024).toFixed(0)+' / '+(s.heap.min_max_block/1024).toFixed(0)+' KB')+
       card('Last reboot',s.last_reset)+
       card('Last WiFi drop',s.last_wifi_drop);
     if(!volDragging && s.amp.volume_db!=='?'){volslider.value=s.amp.volume_db;volLabel()}
@@ -203,6 +205,11 @@ static void handleState(WebServer* s) {
   d["last_reset"]   = diagLastResetText();
   d["last_wifi_drop"] = diagLastWifiDropText();
   d["uptime_s"]     = diagUptimeSeconds();
+  JsonObject h = d["heap"].to<JsonObject>();
+  h["free"]          = diagHeapFree();
+  h["max_block"]     = diagHeapMaxBlock();
+  h["min_free"]      = diagHeapMinFree();
+  h["min_max_block"] = diagHeapMinMaxBlock();
 
   JsonObject a = d["amp"].to<JsonObject>();
   a["power"]   = lyngState.powerKnown ? (lyngState.power ? "on" : "off") : "?";

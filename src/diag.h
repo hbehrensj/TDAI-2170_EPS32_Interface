@@ -31,7 +31,15 @@ void   diagMarkLoopStall();               // call from the watchdog at stall tim
 void   diagSetPhase(LoopPhase p);         // mark the current loop() step (cheap)
 void   diagTick();                        // cheap: mirror uptime for crash forensics
 String diagLastResetText();               // human-readable summary of the previous boot
-uint32_t diagUptimeSeconds();             // current uptime, seconds
+uint32_t diagUptimeSeconds();
+// Heap health, to spot slow leaks/fragmentation on a long-running device.
+// "max block" = largest single allocation that would succeed right now (what a
+// TLS handshake needs); the *Min values are low-water marks since boot.
+uint32_t diagHeapFree();
+uint32_t diagHeapMaxBlock();
+uint32_t diagHeapMinFree();
+uint32_t diagHeapMinMaxBlock();
+uint32_t diagUptimeSeconds_unused_marker();             // current uptime, seconds
 
 // WiFi-drop forensics (no reboot involved — an AP can deauth a client, e.g. an
 // AiMesh "Roaming Assistant" kicking weak-RSSI clients, without the device ever

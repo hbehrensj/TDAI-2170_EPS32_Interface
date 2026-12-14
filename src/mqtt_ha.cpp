@@ -126,6 +126,24 @@ static void publishDiscovery() {
     d["entity_category"] = "diagnostic";
     publishConfig("sensor", "last_wifi_drop", d);
   }
+  {  // Diagnostic: lowest largest-free-block (KB) since boot — fragmentation trend
+    JsonDocument d;
+    d["name"] = "Heap largest block (low-water)";
+    d["state_topic"] = tState("heap_min_block");
+    d["unit_of_measurement"] = "kB";
+    d["icon"] = "mdi:memory";
+    d["entity_category"] = "diagnostic";
+    publishConfig("sensor", "heap_min_block", d);
+  }
+  {  // Diagnostic: current largest free block (KB)
+    JsonDocument d;
+    d["name"] = "Heap largest block";
+    d["state_topic"] = tState("heap_block");
+    d["unit_of_measurement"] = "kB";
+    d["icon"] = "mdi:memory";
+    d["entity_category"] = "diagnostic";
+    publishConfig("sensor", "heap_block", d);
+  }
 }
 
 void mqttPublishState() {
@@ -245,4 +263,12 @@ void mqttLoop() {
     return;
   }
   mqtt.loop();
+
+  // Heap health, every 5 min (retained): slow trend, not worth more traffic.
+  static uint32_t lastHeapPub = 0;
+  if (lastHeapPub == 0 || millis() - lastHeapPub > 300000UL) {
+    lastHeapPub = millis();
+    mqtt.publish(tState("heap_block").c_str(), String(diagHeapMaxBlock() / 1024).c_str(), true);
+    mqtt.publish(tState("heap_min_block").c_str(), String(diagHeapMinMaxBlock() / 1024).c_str(), true);
+  }
 }
