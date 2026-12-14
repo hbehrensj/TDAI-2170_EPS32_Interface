@@ -220,6 +220,11 @@ static void parseLine(String s) {
   if (key == "PWR") {
     bool p = val.equalsIgnoreCase("ON");
     changed = !lyngState.powerKnown || lyngState.power != p;
+    // The amp drops its !SUBSCRIBE/!SUBSCRIBEVOL registrations across a
+    // standby -> on cycle (observed 2026-12-14: after power-on no more async
+    // !VOL/!SRC/... arrived, so the web UI showed a stale volume). Re-arm
+    // and re-prime whenever power comes on.
+    if (p && changed) lyngdorfSubscribe();
     lyngState.power = p; lyngState.powerKnown = true;
   } else if (key == "MUTE") {
     bool m = val.equalsIgnoreCase("ON");
@@ -289,6 +294,21 @@ static void parseLine(String s) {
   if (changed && stateCb) stateCb();
 }
 
+void lyngdorfSubscribe() {
+  lyngdorfSend("!SUBSCRIBE");
+  lyngdorfSend("!SUBSCRIBEVOL");
+  lyngdorfSend("!VOL?");
+  lyngdorfSend("!SRC?");
+  lyngdorfSend("!MUTE?");
+  lyngdorfSend("!VOI?");
+  lyngdorfSend("!RP?");
+}
+
+// Power-on can happen with no async notice reaching us (the subscription is
+// lost in standby), so poll power state to notice it.
+static const uint32_t PWR_POLL_MS = 10000;
+static uint32_t lastPwrPoll = 0;
+
 void lyngdorfLoop() {
   while (LyngSerial.available()) {
     uint8_t b = LyngSerial.read();
@@ -305,6 +325,11 @@ void lyngdorfLoop() {
       lineBuf += (char)b;
       if (lineBuf.length() > 250) lineBuf = "";  // overflow guard
     }
+  }
+
+  if (millis() - lastPwrPoll > PWR_POLL_MS) {
+    lastPwrPoll = millis();
+    lyngdorfSend("!PWR?");
   }
 
   if (homeCinemaProbeActive && millis() - homeCinemaProbeSentAt > HOME_CINEMA_PROBE_MS) {

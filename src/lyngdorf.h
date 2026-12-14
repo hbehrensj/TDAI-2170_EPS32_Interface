@@ -59,6 +59,7 @@ void lyngdorfBegin();
 void lyngdorfLoop();
 
 void lyngdorfSend(const String& cmd);                 // appends <CR><LF>
+void lyngdorfSubscribe();                             // (re)arm async status + prime state
 void lyngdorfWriteRaw(const uint8_t* data, size_t len); // verbatim (TCP -> UART)
 
 void lyngdorfSetRawSink(LyngRawSink sink);

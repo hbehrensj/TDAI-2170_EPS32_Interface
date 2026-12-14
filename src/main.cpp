@@ -78,14 +78,8 @@ void setup() {
   mcpBegin();         // MCP server on :80 (/mcp)
 
   // Subscribe to async status updates and prime current state.
-  lyngdorfSend("!SUBSCRIBE");
-  lyngdorfSend("!SUBSCRIBEVOL");
   lyngdorfSend("!PWR?");
-  lyngdorfSend("!VOL?");
-  lyngdorfSend("!SRC?");
-  lyngdorfSend("!MUTE?");
-  lyngdorfSend("!VOI?");
-  lyngdorfSend("!RP?");
+  lyngdorfSubscribe();
   lyngdorfSend("!VER?");
   lyngdorfSend("!DEVICE?");
 
