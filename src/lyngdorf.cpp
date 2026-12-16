@@ -188,6 +188,11 @@ void lyngdorfBegin() {
                 LYNGDORF_UART_NUM, LYNGDORF_BAUD, LYNGDORF_RX_PIN, LYNGDORF_TX_PIN);
 }
 
+void lyngdorfSendQuiet(const String& cmd) {   // no log / USB echo (housekeeping polls)
+  LyngSerial.print(cmd);
+  LyngSerial.print("\r\n");
+}
+
 void lyngdorfSend(const String& cmd) {
   LyngSerial.print(cmd);
   LyngSerial.print("\r\n");
@@ -306,8 +311,15 @@ void lyngdorfSubscribe() {
 
 // Power-on can happen with no async notice reaching us (the subscription is
 // lost in standby), so poll power state to notice it.
-static const uint32_t PWR_POLL_MS = 10000;
+// Fast while the amp is off/unknown (so a power-on is noticed quickly), slow
+// while it's on (subscriptions are live; this is only a safety net).
+static const uint32_t PWR_POLL_OFF_MS = 10000;
+static const uint32_t PWR_POLL_ON_MS  = 60000;
 static uint32_t lastPwrPoll = 0;
+// Set when our own poll is in flight: the next unchanged !PWR(...) reply is
+// consumed silently so the poll doesn't flood the UART log / USB console.
+static bool     pwrPollPending = false;
+static uint32_t pwrPollSentAt  = 0;
 
 void lyngdorfLoop() {
   while (LyngSerial.available()) {
@@ -316,8 +328,16 @@ void lyngdorfLoop() {
 
     if (b == '\r' || b == '\n') {
       if (lineBuf.length()) {
-        lyngLogAdd("<< " + lineBuf);
-        Serial.printf("[lyng] << %s\n", lineBuf.c_str());   // echo amp replies to USB
+        bool quiet = false;
+        if (pwrPollPending && lineBuf.startsWith("!PWR(")) {
+          pwrPollPending = false;
+          bool on = lineBuf.startsWith("!PWR(ON");
+          quiet = lyngState.powerKnown && lyngState.power == on;   // unchanged -> say nothing
+        }
+        if (!quiet) {
+          lyngLogAdd("<< " + lineBuf);
+          Serial.printf("[lyng] << %s\n", lineBuf.c_str());   // echo amp replies to USB
+        }
         parseLine(lineBuf);
         lineBuf = "";
       }
@@ -327,10 +347,14 @@ void lyngdorfLoop() {
     }
   }
 
-  if (millis() - lastPwrPoll > PWR_POLL_MS) {
+  uint32_t pollMs = (lyngState.powerKnown && lyngState.power) ? PWR_POLL_ON_MS : PWR_POLL_OFF_MS;
+  if (millis() - lastPwrPoll > pollMs) {
     lastPwrPoll = millis();
-    lyngdorfSend("!PWR?");
+    pwrPollPending = true;
+    pwrPollSentAt = millis();
+    lyngdorfSendQuiet("!PWR?");
   }
+  if (pwrPollPending && millis() - pwrPollSentAt > 2000) pwrPollPending = false;  // no reply: don't swallow a later one
 
   if (homeCinemaProbeActive && millis() - homeCinemaProbeSentAt > HOME_CINEMA_PROBE_MS) {
     // No !VOL(...) reply arrived in time — volume is fixed on this input.
