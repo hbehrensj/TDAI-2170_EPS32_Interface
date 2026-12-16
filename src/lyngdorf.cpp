@@ -224,12 +224,16 @@ static void parseLine(String s) {
   bool changed = false;
   if (key == "PWR") {
     bool p = val.equalsIgnoreCase("ON");
+    bool wasOff = lyngState.powerKnown && !lyngState.power;   // a real off -> on edge
     changed = !lyngState.powerKnown || lyngState.power != p;
     // The amp drops its !SUBSCRIBE/!SUBSCRIBEVOL registrations across a
     // standby -> on cycle (observed 2026-12-14: after power-on no more async
     // !VOL/!SRC/... arrived, so the web UI showed a stale volume). Re-arm
     // and re-prime whenever power comes on.
-    if (p && changed) lyngdorfSubscribe();
+    // Only on a genuine off -> on edge: the first reading after boot has
+    // already been covered by setup(), and a duplicate !VOL? reply would be
+    // mistaken by the Home Cinema probe for its own !VOLUP reply.
+    if (p && wasOff) lyngdorfSubscribe();
     lyngState.power = p; lyngState.powerKnown = true;
   } else if (key == "MUTE") {
     bool m = val.equalsIgnoreCase("ON");
@@ -307,6 +311,7 @@ void lyngdorfSubscribe() {
   lyngdorfSend("!MUTE?");
   lyngdorfSend("!VOI?");
   lyngdorfSend("!RP?");
+  lyngdorfSend("!AUDIOSTATUS?");
 }
 
 // Power-on can happen with no async notice reaching us (the subscription is
