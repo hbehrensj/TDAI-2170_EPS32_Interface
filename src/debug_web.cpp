@@ -135,11 +135,14 @@ async function tick(){
       card('Last reboot',s.last_reset)+
       card('Last WiFi drop',s.last_wifi_drop);
     if(!volDragging && s.amp.volume_db!=='?'){volslider.value=s.amp.volume_db;volLabel()}
-    let volFixed=s.amp.home_cinema==='yes';
-    volslider.disabled=volFixed; volUpBtn.disabled=volFixed; volDnBtn.disabled=volFixed;
+    // Volume can't be changed in standby or on a fixed-volume (Home Cinema) input.
+    let ampOff=s.amp.power==='off';
+    let volLocked=ampOff||s.amp.home_cinema==='yes';
+    volslider.disabled=volLocked; volUpBtn.disabled=volLocked; volDnBtn.disabled=volLocked;
+    // No input is "active" while the amp is in standby.
     for(let i=0;i<SOURCES.length;i++){
       let b=document.getElementById('src'+i);
-      if(b)b.classList.toggle('active',s.amp.source===SOURCES[i]);
+      if(b)b.classList.toggle('active',!ampOff&&s.amp.source===SOURCES[i]);
     }
     let lines=await (await fetch('/api/log')).json();
     let el=document.getElementById('log');
