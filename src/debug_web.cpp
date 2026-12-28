@@ -40,8 +40,10 @@ static const char PAGE_HTML[] PROGMEM = R"HTML(<!doctype html>
 </style></head><body>
 <header>Lyngdorf TDAI-2170 &mdash; Control</header>
 <div class="wrap">
-  <h3>Status</h3>
-  <div class="grid" id="status"></div>
+  <h3>Amplifier status</h3>
+  <div class="grid" id="statusAmp"></div>
+  <h3>Interface status (ESP)</h3>
+  <div class="grid" id="statusEsp"></div>
   <h3>Quick commands</h3>
   <div>
     <button onclick="cmd('!PWR')">Power</button>
@@ -112,23 +114,24 @@ function volSet(){cmd('!VOL('+Math.round(parseFloat(volslider.value)*10)+')')}
 async function tick(){
   try{
     let s=await (await fetch('/api/state')).json();
-    document.getElementById('status').innerHTML=
-      card('WiFi',s.wifi.ssid+' ('+s.wifi.rssi+' dBm)')+
-      card('IP',s.wifi.ip)+
-      card('Device FW',s.fw)+
-      card('MQTT',badge(s.mqtt))+
-      card('TCP clients',s.tcp_clients)+
+    document.getElementById('statusAmp').innerHTML=
       card('Power',s.amp.power)+
       card('Mute',s.amp.mute)+
       card('Volume',s.amp.volume_db+' dB')+
       card('Source',s.amp.source)+
       card('Voicing',s.amp.voicing)+
       card('RoomPerfect',s.amp.roomperfect)+
-      card('Amp FW',s.amp.version)+
       card('Amp model',s.amp.device)+
+      card('Amp FW',s.amp.version)+
       card('Audio format',s.amp.audio_format)+
       card('Audio peak (since power-on)',s.amp.audio_peak_db)+
-      card('Home Cinema',s.amp.home_cinema)+
+      card('Home Cinema',s.amp.home_cinema);
+    document.getElementById('statusEsp').innerHTML=
+      card('WiFi',s.wifi.ssid+' ('+s.wifi.rssi+' dBm)')+
+      card('IP',s.wifi.ip)+
+      card('Device FW',s.fw)+
+      card('MQTT',badge(s.mqtt))+
+      card('TCP clients',s.tcp_clients)+
       card('Uptime',fmtUp(s.uptime_s))+
       card('Heap free / largest block',(s.heap.free/1024).toFixed(0)+' / '+(s.heap.max_block/1024).toFixed(0)+' KB')+
       card('Heap low-water (free / block)',(s.heap.min_free/1024).toFixed(0)+' / '+(s.heap.min_max_block/1024).toFixed(0)+' KB')+
